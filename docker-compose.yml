@@ -1,0 +1,84 @@
+﻿services:
+  gateway:
+    build: ./gateway
+    ports:
+      - "8000:8000"
+    env_file: .env
+    environment:
+      - INGESTION_SERVICE_URL=http://ingestion:8001
+      - QA_SERVICE_URL=http://qa_service:8002
+      - SUMMARISER_URL=http://summariser:8003
+      - INSIGHTS_URL=http://insights:8004
+    depends_on:
+      - redis
+      - ingestion
+      - qa_service
+      - summariser
+      - insights
+    volumes:
+      - ./gateway:/app
+
+  ingestion:
+    build: ./ingestion
+    ports:
+      - "8001:8001"
+    env_file: .env
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+    depends_on:
+      - redis
+    volumes:
+      - ./ingestion:/app
+      - ./shared:/app/shared
+      - docstore:/tmp/docstore
+
+  ingestion_worker:
+    build: ./ingestion
+    command: celery -A workers.tasks.celery_app worker --loglevel=info
+    env_file: .env
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+    depends_on:
+      - redis
+    volumes:
+      - ./ingestion:/app
+      - ./shared:/app/shared
+      - docstore:/tmp/docstore
+
+  qa_service:
+    build: ./qa_service
+    ports:
+      - "8002:8002"
+    env_file: .env
+    volumes:
+      - ./qa_service:/app
+      - ./shared:/app/shared
+      - docstore:/tmp/docstore
+
+  summariser:
+    build: ./summariser
+    ports:
+      - "8003:8003"
+    env_file: .env
+    volumes:
+      - ./summariser:/app
+      - ./shared:/app/shared
+      - docstore:/tmp/docstore
+
+  insights:
+    build: ./insights
+    ports:
+      - "8004:8004"
+    env_file: .env
+    volumes:
+      - ./insights:/app
+      - ./shared:/app/shared
+      - docstore:/tmp/docstore
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+volumes:
+  docstore:
